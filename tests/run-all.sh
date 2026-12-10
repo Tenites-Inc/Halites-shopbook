@@ -1,5 +1,5 @@
 #!/bin/sh
 # Runs every suite; exits non-zero if any check fails.
 cd "$(dirname "$0")"; rc=0
-for f in core.test.js salon.test.js network.test.js live.test.js smoke.test.js; do [ -f "$f" ] && { node "$f" || rc=1; }; done
+for f in core.test.js salon.test.js network.test.js live.test.js costs.test.js smoke.test.js; do [ -f "$f" ] && { node "$f" || rc=1; }; done
 exit $rc

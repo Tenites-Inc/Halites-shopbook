@@ -1,0 +1,30 @@
+// Costs & prices: running costs (generator, rent, staff, others), break-even and suggested prices, what-if, PIN on every price change.
+// Verified to fail: with rcapply changed to set the price without askPin, 'price unchanged until the PIN' fails (10 Dec 2026).
+const {open}=require('./lib');
+(async()=>{ const h=await open('costs'), {ok,A,set,fill,T,go,E}=h;
+  await h.trade('prov'); await go('#costs');
+  const k=await E(()=>{ const k=__s.rcCalc(); return {gen:k.gen,rent:k.rent,staff:k.staff,other:k.other,total:k.total,oh:k.oh,rows:k.rows.map(x=>({id:x.p.id,st:x.st,sg:x.sg,c:x.c,pr:x.pr,beP:x.beP}))}; });
+  ok('generator = hours x litres x price x days', k.gen===5*1.0*95000*30);
+  ok('rent is the yearly rent over 12', k.rent===Math.round(180000000/12));
+  ok('total adds every part', k.total===k.gen+k.rent+k.staff+k.other);
+  ok('staff pay comes from payroll', k.staff>0);
+  ok('break-even covers cost plus running-cost share', k.rows.every(r=>r.beP===Math.round(r.c/(1-k.oh))));
+  ok('suggested is at or above break-even', k.rows.every(r=>!r.sg || r.sg>=r.beP));
+  ok('page shows the running-cost total', (await T('#crun')).includes('Total running costs'));
+  await set('#rc-gh',6); ok('one more generator hour adds a day of fuel', await E(()=>__s.rcCalc().gen)===6*1.0*95000*30); await set('#rc-gh',5);
+  await set('#rc-wf',300); ok('what-if: petrol +₦300 shows the monthly rise', /₦45,000/.test(await T('#cwhat')));
+  await fill('#rc-nn',''); await fill('#rc-na','5000'); await A('rcadd'); ok('a cost needs a name', /Give the cost a name/.test(await T('#crun')));
+  const t0=await E(()=>__s.rcCalc().total); await fill('#rc-nn','Union dues'); await fill('#rc-na','5000'); await A('rcadd'); ok('added cost raises the total', await E(()=>__s.rcCalc().total)===t0+500000);
+  const low=k.rows.find(r=>r.st==='bad'||r.st==='warn'); ok('some items sit below target in the sample', !!low);
+  ok('no price cut offered on good-margin items', await E(()=>__s.rcCalc().rows.filter(x=>x.st==='info'||x.st==='good').every(x=>!document.querySelector(`#cprices [data-act="rcapply"][data-arg="${x.p.id}"]`))));
+  await h.as('acct'); await go('#costs'); ok('accountant sees costs', !!(await T('#crun'))); ok('accountant cannot change prices', !(await h.p.$('#cprices [data-act="rcapply"]')));
+  await h.as('owner'); await go('#costs'); await A('rcapply',low.id);
+  ok('price unchanged until the PIN', await E(id=>__s.prod(id).price,low.id)===low.pr);
+  await h.pin(); ok('PIN applies the suggested price', await E(id=>__s.prod(id).price,low.id)===low.sg);
+  ok('price change logged as from the adviser', await E(()=>__s.priceLog[0].where)==='pricing adviser');
+  await h.trade('food'); await go('#costs'); ok('kitchen ingredients are not priced', await E(()=>__s.rcCalc().rows.every(x=>!x.p.ingr)));
+  await h.trade('whole'); await go('#costs'); await set('#rc-days',20); ok('changing days keeps sales derived', await E(()=>__s.RC.whole.salesM)===null);
+  await h.trade('fuel'); await go('#costs'); ok('petrol station runs its generator on its own diesel at cost', await E(()=>__s.RC.fuel.gen.price===__s.prod('f-ago').cost));
+  ok('adviser says it never uses other shops prices', /never uses other shops/.test(await T('#cadvice')));
+  ok('books balance', await h.balanced());
+  process.exitCode=await h.done(); })();
