@@ -29,7 +29,7 @@ const vmsg=await T('#cbookbody'); const code=(vmsg.match(/GLOW-\d{4}/)||[''])[0]
 await A('cbbuypack','wash3'); ok('pack bought', await E(()=>__s.SAL.custPacks.length)===1);
 await A('cbtab','book'); await A('cbgallery','amaka'); ok('gallery modal', /work and reviews/.test(await T('#mbody'))); await A('cbstyle','amaka|s-braid');
 await set('#cb-guests','2'); await set('#cb-ad-curls',true); await p.fill('#cb-code',code); await A('cbpay'); ok('agree required', /agree/.test(await T('#cbookbody')));
-await set('#cb-agree',true); await A('cbpay');
+await set('#cb-agree',true); ok('total updates live for 2 people with add-on', /₦72,500/.test(await T('#cbookbody')) && /Gift voucher/.test(await T('#cbookbody'))); await A('cbpay');
 const nb=await E(()=>__s.SAL.bookings[__s.SAL.bookings.length-1]); ok('booking created reqpay with voucher', nb.state==='reqpay' && nb.voucher===1000000 && nb.guests===2 && nb.addons.includes('curls'));
 const dep1=await E(()=>__s.ensureBK().bal.dep); await A('cbapprove',nb.id);
 ok('deposit posted to customer deposits', (await E(()=>__s.ensureBK().bal.dep))-dep1 === -nb.dep);
