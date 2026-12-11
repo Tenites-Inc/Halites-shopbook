@@ -20,6 +20,7 @@ const {open}=require('./lib');
   n=await P('hello there'); ok('unknown text explained', !!n.err);
   // quick note: confirm before saving
   const c0=await E(()=>__s.BAL('cash')), s0=await E(()=>__s.BAL('sales'));
+  ok('quick note starts folded', !(await h.p.$('#db-note'))); await A('dbfold','qn');
   await fill('#db-note','sold 6 meat pies 21000'); await A('dbunderstand');
   ok('shows what it understood', /Cash sale: 6 × meat pies/.test(await T('#homeqn')));
   ok('nothing saved before confirming', await E(()=>__s.BAL('cash'))===c0);
@@ -34,11 +35,11 @@ const {open}=require('./lib');
   await fill('#db-note','I owe Lagoon Water 12000 by monday'); await A('dbunderstand'); await A('dbsave'); ok('to-pay shows on the morning card', /Lagoon Water/.test(await T('#homemorning')));
   const tp=await E(()=>__s.DB.topay[0].id); const c1=await E(()=>__s.BAL('cash')); await A('dbpaid',tp); ok('marking paid takes the cash', await E(()=>__s.BAL('cash'))===c1-1200000);
   // assistant cannot take money for home
-  await h.as('assistant'); await go('#home'); ok('assistant has no morning card', await E(()=>document.querySelector('#homemorning').hidden)); await go('#sell'); ok('assistant has quick note on Sell', /Quick note/.test(await T('#sellqn')));
+  await h.as('assistant'); await go('#home'); ok('assistant has no morning card', await E(()=>document.querySelector('#homemorning').hidden)); await go('#sell'); ok('assistant has quick note on Sell', /Quick note/.test(await T('#sellqn'))); if(!(await h.p.$('#db-note'))) await A('dbfold','qn');
   await fill('#db-note','took 5000 for home'); await A('dbunderstand'); await A('dbsave'); ok('assistant cannot record money for home', await E(()=>__s.BAL('draw'))===0);
   await fill('#db-note','paid generator repair 30000'); await A('dbunderstand'); await A('dbsave'); ok('staff expense over ₦20,000 waits for the owner', await E(()=>__s.BAL('repairs'))===0);
   // money for home needs the PIN
-  await h.as('owner'); await go('#home'); await fill('#db-draw','5000'); await A('dbdraw'); ok('no drawing before the PIN', await E(()=>__s.BAL('draw'))===0);
+  await h.as('owner'); await go('#home'); await A('dbfold','home'); await fill('#db-draw','5000'); await A('dbdraw'); ok('no drawing before the PIN', await E(()=>__s.BAL('draw'))===0);
   await h.pin(); ok('drawing recorded after the PIN', await E(()=>__s.BAL('draw'))===500000);
   // target and streak
   const st=await E(()=>__s.DB.streak.prov); await fill('#db-target','1'); await A('dbtarget'); ok('target set', await E(()=>__s.DB.target.prov)===100);
@@ -50,7 +51,7 @@ const {open}=require('./lib');
   const o=await E(()=>__s.DB.dorders[0]); ok('deposit held as owed to the customer', o.dep===5000000 && /Funmi/.test(await T('#dorders')));
   const sb=await E(()=>__s.BAL('sales')); await A('docollect',o.id); ok('sale counted on collection', await E(()=>__s.BAL('sales'))===sb-12000000 && await E(()=>__s.DB.dorders[0].state)==='done');
   // statement
-  ok('Statement sits under Back office', await E(()=>{ const s=document.querySelector('#side').innerText.toLowerCase(); const b=s.indexOf('back office'); return b>=0 && s.indexOf('statement')>b && (s.match(/statement/g)||[]).length===1; }));
+  ok('Statement sits under Money, next to Accounts', await E(()=>{ const s=document.querySelector('#side').innerText.toLowerCase(); const b=s.indexOf('money'); return b>=0 && s.indexOf('accounts')>b && s.indexOf('statement')>s.indexOf('accounts') && (s.match(/statement/g)||[]).length===1; }));
   await go('#stmt'); const st2=await T('#stmtdoc'); ok('statement shows profit and money owed', /Profit for the period/.test(st2) && /Owed to the business by customers/.test(st2) && /Taken for home/.test(st2));
   ok('statement has a reference', /Reference SB-/.test(st2));
   await h.as('acct'); await go('#stmt'); ok('accountant can open the statement', /Business statement/.test(await T('#stmtdoc')));
