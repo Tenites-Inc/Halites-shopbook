@@ -50,6 +50,7 @@ const {open}=require('./lib');
   const o=await E(()=>__s.DB.dorders[0]); ok('deposit held as owed to the customer', o.dep===5000000 && /Funmi/.test(await T('#dorders')));
   const sb=await E(()=>__s.BAL('sales')); await A('docollect',o.id); ok('sale counted on collection', await E(()=>__s.BAL('sales'))===sb-12000000 && await E(()=>__s.DB.dorders[0].state)==='done');
   // statement
+  ok('Statement sits under Back office', await E(()=>{ const s=document.querySelector('#side').innerText.toLowerCase(); const b=s.indexOf('back office'); return b>=0 && s.indexOf('statement')>b && (s.match(/statement/g)||[]).length===1; }));
   await go('#stmt'); const st2=await T('#stmtdoc'); ok('statement shows profit and money owed', /Profit for the period/.test(st2) && /Owed to the business by customers/.test(st2) && /Taken for home/.test(st2));
   ok('statement has a reference', /Reference SB-/.test(st2));
   await h.as('acct'); await go('#stmt'); ok('accountant can open the statement', /Business statement/.test(await T('#stmtdoc')));
