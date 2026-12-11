@@ -2,7 +2,7 @@
 const fs=require('fs'), path=require('path'), {chromium}=require('playwright');
 const SRC=process.env.SHOPBOOK_SRC || path.join(__dirname,'..','index.html'), OUT=path.join(__dirname,'app-test.html');
 function build(){ const t=fs.readFileSync(SRC,'utf8'), o="route(); render(); resetIdle();\n})();"; if(!t.includes(o)) throw new Error('hook anchor missing');
-  const hook="window.__s={SAL,ensureBK,customers,takings,products,prod,zLog,usedRefs,orders,H,ui,act:()=>active,drawerParts,expectedCash,shopReqs,suppliers,W,cust,MOVES,SOS,CID,RC,rcCalc,priceLog,MK,me:()=>me(),DB,BAL,qnParse,TM,BAKE,CAKE,dIso,FARM,PROD,hiddenStock,INV};\n";
+  const hook="window.__s={SAL,ensureBK,customers,takings,products,prod,zLog,usedRefs,orders,H,ui,act:()=>active,drawerParts,expectedCash,shopReqs,suppliers,W,cust,MOVES,SOS,CID,RC,rcCalc,priceLog,MK,me:()=>me(),DB,BAL,qnParse,TM,BAKE,CAKE,dIso,FARM,PROD,hiddenStock,INV,BREC,ASSETS,BR,BILL,hbInit,hbMonth};\n";
   const body=t.replace(o,hook+o); fs.writeFileSync(OUT, /^<!doctype/i.test(body) ? body : '<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body>\n'+body+'\n</body></html>'); }
 async function open(name, vp){ build(); const b=await chromium.launch(), p=await b.newPage({viewport:vp||{width:1280,height:900}, deviceScaleFactor:(vp&&vp.dsf)||1}), errs=[]; let pass=0, fail=0;
   p.on('pageerror',e=>errs.push(e.stack.split('\n').slice(0,2).join(' | ')));
