@@ -2202,6 +2202,7 @@ const H = {
   sos(arg){ if(!sosOn()){ toast('Emergency response is not switched on: no signed response partner. Call 112 or Lagos 767'); return; } const [who, job, area] = arg.split('|'); if(SOS.some(x => x.job === job && x.state !== 'resolved')){ toast('Help is already requested for this job'); return; } raiseSOS(who, job, area); toast(`Help requested from ${SOSP.name}. Also call 112 if you can`); },
   sosstep(arg){ const [id, st] = arg.split('|'), s = SOS.find(x => x.id === id); if(!s) return; s.state = st; s.log.push([nowHM(), {ack:'Response desk acknowledged and called', sent:'Responder dispatched', resolved:'Resolved: person safe'}[st]]); L('us', `${s.id}: ${s.log[s.log.length - 1][1]} · ${SOSP.name}`); if(st === 'resolved'){ const a = SAL.alerts.find(x => x.job === s.job && x.state === 'open'); if(a) a.state = 'closed'; } },
   vanlive(){ const k = 'van-' + W.run; if(MOVES[k] && MOVES[k].live){ endMove(k, 'driver stopped sharing'); return; } if(!$('#vl-ok') || !$('#vl-ok').checked){ toast('The driver agrees first'); return; } startMove(k, 'Musa (van)', 'Idumota', 'Yaba', 'Ngozi (owner)'); },
+  cidkyc(){ if((ui.role || 'shop') !== 'customer' || CID.deleted || !CID.kyc) return; CID.kyc.share = !CID.kyc.share; L('us', `customer ${CID.kyc.share ? 'allowed' : 'stopped'} other TSC Group services using their identity check (result only, no ID numbers)`); },
   cidsave(){ if(CID.deleted) return; CID.addr = $('#cid-addr').value.trim(); CID.notes = $('#cid-notes').value.trim(); Object.keys(CID.shops).forEach(k => { CID.shops[k].addr = $('#cid-a-' + k).checked; CID.shops[k].notes = $('#cid-n-' + k).checked; }); L('us', 'Mr Bello updated his ShopBook ID and what each shop can see'); toast('Saved. Each shop sees only what you ticked'); },
   cidexport(){ ui.cidExport = !ui.cidExport; },
   ciddel(arg){ if(arg !== 'yes'){ ui.cidDel = true; return; } ui.cidDel = false; Object.assign(CID, {addr:'', notes:'', deleted:true}); Object.keys(CID.shops).forEach(k => { CID.shops[k] = {addr:false, notes:false}; }); L('us', 'Mr Bello deleted his ShopBook ID · shops keep only their own sales records, as the law requires'); toast('Profile deleted'); },
@@ -2919,7 +2920,7 @@ function sosPanel(job){ const s = SOS.find(x => x.job === job && x.state !== 're
   return `<div class="panel bad" role="alert"><b>${s.id}: ${lbl}</b><span class="small">${esc(SOSP.name)} · target response ${esc(SOSP.target)}. ${s.live ? 'Your live location is shared with them.' : 'Your last known area is shared with them.'}</span><span class="small"><b>Also call 112 or Lagos 767 now if you can.</b></span></div>`; }
 
 /* ---- the customer's own ShopBook ID (shared shop by shop) ---- */
-const CID = {name:'Mr Bello', phone:'0802 555 0311', addr:'12 Adeniran Ogunsanya St, Surulere', notes:'Low-tension braids only', pay:'Wallet A', shops:{prov:{addr:true, notes:false}, food:{addr:true, notes:false}, salon:{addr:false, notes:true}}, pts:{prov:340, food:120, salon:80}, deleted:false};
+const CID = {kyc:{when:'4 Nov 2026', level:'phone number and BVN', share:false}, name:'Mr Bello', phone:'0802 555 0311', addr:'12 Adeniran Ogunsanya St, Surulere', notes:'Low-tension braids only', pay:'Wallet A', shops:{prov:{addr:true, notes:false}, food:{addr:true, notes:false}, salon:{addr:false, notes:true}}, pts:{prov:340, food:120, salon:80}, deleted:false};
 const cidShared = k => CID.shops[k] || null;
 
 function cbPros(){ const m = SAL.cb.mode; return SAL.pros.filter(p => !p.blocked && p.kyc === 'verified' && (m === 'home' ? p.home : (p.staff || (SAL.guest.on && p.approved)))).filter(p => !SAL.cb.spec || p.spec === SAL.cb.spec); }
@@ -2950,9 +2951,18 @@ function renderSalonNet(){
           ${b.kind === 'guest' ? `<div class="actions"><input id="sc-${b.id}" inputmode="numeric" maxlength="4" placeholder="Client's code" aria-label="Handover code from the client" style="width:120px"><button class="btn sm primary" data-act="salcode" data-arg="${b.id}">Finish with code</button></div>${err ? `<p class="small" role="alert" style="color:var(--bad)">${esc(err)}</p>` : ''}` : `<div class="actions"><button class="btn sm primary" data-act="saldone" data-arg="${b.id}|momo">Done · balance by wallet</button><button class="btn sm" data-act="saldone" data-arg="${b.id}|cash">Done · cash</button></div>`}` : ''}
         ${b.state === 'done' && b.split ? splitRows(b.split) : ''}${b.state === 'noshow' ? `<span class="small">${b.depPaid ? 'Deposit kept as the no-show fee, as the client agreed when booking.' : 'No deposit was paid.'}</span>` : ''}</div>`; }).join('');
   }
-  { const v = currentView(); if(v === 'cid') renderCID(); if(v === 'orders') renderCIDShop(); if(v === 'cbook') renderCBook(); if(v === 'pjobs') renderPJobs(); if(v === 'pfolio') renderPFolio(); }
+  { const v = currentView(); if(v === 'cid'){ renderCID(); renderCIDKyc(); } if(v === 'orders') renderCIDShop(); if(v === 'cbook') renderCBook(); if(v === 'pjobs') renderPJobs(); if(v === 'pfolio') renderPFolio(); }
   if($('#psafety')) renderPSafety(); renderRSafety();
 }
+/* Identity checked once, reused only with the customer's yes (HAL-75, ratified 11 Dec 2026). The ShopBook ID is not a
+   TenitesID: other TSC Group services get only the result of the check (that it was done, when, how), never the
+   BVN, NIN or documents, and only after the customer says yes. */
+function renderCIDKyc(){ const el = $('#cidbody'); if(!el || CID.deleted || !CID.kyc) return; const k = CID.kyc;
+  el.insertAdjacentHTML('beforeend', `<div class="card" id="cidkyc"><div class="card-head"><h2>Your identity check</h2><span class="pill good">Checked once</span></div>
+    <p class="small">Checked on ${esc(k.when)}: your ${esc(k.level)}, by Halites' licensed identity partner. ShopBook uses it when you pay later or borrow, so you are not asked again.</p>
+    <div class="rline"><span class="small">Other TSC Group services may use this check instead of checking you again</span><b>${k.share ? 'Yes' : 'No'}</b></div>
+    <button class="btn ${k.share ? '' : 'primary'}" data-act="cidkyc">${k.share ? 'Stop sharing my check' : 'Let them use my check'}</button>
+    <p class="muted small">They would see only that you were checked, when, and what was checked. Never your BVN, NIN or documents. Your ShopBook ID stays yours: it is not shared with them.</p></div>`); }
 function renderCID(){ const el = $('#cidbody'); if(!el) return; const shopName = k => TRADES[k].name;
   if(CID.deleted){ el.innerHTML = '<div class="panel info"><b>Your ShopBook ID is deleted</b><span class="small">Shops keep only their own records of what you bought from them, as the law requires.</span></div>'; return; }
   el.innerHTML = `<div class="grid2"><div class="card"><h2>About me</h2><div class="rline"><span>Name</span><b>${esc(CID.name)}</b></div><div class="rline"><span>Phone</span><b>${esc(CID.phone)}</b></div><div class="field"><label for="cid-addr">Delivery address</label><input id="cid-addr" value="${esc(CID.addr)}"></div><div class="field"><label for="cid-notes">Notes for shops (for example hair or food preferences)</label><input id="cid-notes" value="${esc(CID.notes)}"></div><p class="muted small">Don’t put medical details here.</p></div>
@@ -3978,7 +3988,12 @@ function renderStmt(){ if(currentView() !== 'stmt' || (ui.role || 'shop') !== 's
     <h3 class="small" style="margin:12px 0 4px">Money and what is owed</h3>${row('Cash in the shop', naira(BAL('cash')))}${row('In the bank or wallet', naira(BAL('bank')))}${row('Owed to the business by customers', naira(BAL('recv')))}${row('Owed by the business to suppliers', naira(-BAL('pay')))}${row('Customer deposits held', naira(-BAL('dep')))}${row('Stock at cost', naira(BAL('stock')))}
     <h3 class="small" style="margin:12px 0 4px">The owner</h3>${row('Taken for home this period', naira(BAL('draw')))}
     <p class="small muted" style="margin-top:12px">Prepared from ShopBook records on ${fmt(d)} at ${nowHM()}. Wallet, transfer and card sales are counted only after the bank or wallet confirmed them. Reference ${stmtRef(f)}. Week and year statements come from the same records once the shop has traded that long; this demo holds one month.</p>
-    <div class="rline" style="margin-top:18px"><span>Owner's signature: ________________________</span><span>Date: ____________</span></div>`; }
+    <div class="panel plain" style="margin-top:10px"><b>Fingerprint of these books</b><span class="small num" id="stmtfp" style="word-break:break-all">Working it out…</span><span class="small muted">From go-live, Halites publishes each day's fingerprint on Tenites chain under Halites' own TenitesID (TNT-NG-FIN, issued at go-live), so a bank can check that this statement matches the books as they stood. Only the fingerprint is published: no sales, names or amounts. In this demo it is worked out but not published.</span></div>
+    <div class="rline" style="margin-top:18px"><span>Owner's signature: ________________________</span><span>Date: ____________</span></div>`; stmtFingerprint(f).then(h => { const e = $('#stmtfp'); if(e) e.textContent = h; }); }
+/* Ledger fingerprint (HAL-75): SHA-256 of the books behind the statement. Halites, an institution with its own
+   TenitesID, will publish it on Tenites chain; shoppers' and shops' data never go on chain (ratified 10 Dec). */
+async function stmtFingerprint(f){ const bk = ensureBK(), body = JSON.stringify({shop:SHOP.name, wallet:SHOP.wallet, ref:stmtRef(f), bal:Object.keys(bk.bal).sort().map(k => [k, bk.bal[k]]), entries:bk.je.map(j => [j.id, j.memo, j.lines])});
+  try { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)); return 'SHA-256 ' + Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, '0')).join(''); } catch(e) { return 'This browser cannot work out the fingerprint.'; } }
 /* ---------- Orders & bookings in one list (board review, 11 Dec 2026) ---------- */
 const noteShare = () => { const s = ensureBK().split, tot = s.confirmed + s.cash + s.credit; return tot ? Math.round(s.note / tot * 100) : 0; };
 function obookItems(){ const out = [], due = (txt) => /today|now/i.test(txt || '') ? 0 : /tomorrow/i.test(txt || '') ? 1 : 2;
